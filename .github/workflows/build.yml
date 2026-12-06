@@ -42,15 +42,28 @@ jobs:
             exit 1
           fi
 
-      - name: Inspect HomeScreen source
+      - name: Inspect Kotlin error locations
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("app/src/main/kotlin/com/itaglocator/app/ui/HomeScreen.kt")
-          lines = p.read_text().splitlines()
-          for n, line in enumerate(lines, 1):
-              if 475 <= n <= 535:
-                  print(f"{n}: {line}")
+          targets = {
+              "app/src/main/kotlin/com/itaglocator/app/ui/HomeScreen.kt": [(510, 530), (1, 1)],
+              "app/src/main/kotlin/com/itaglocator/app/TagRepository.kt": [(300, 330)],
+          }
+          for filename, ranges in targets.items():
+              lines = Path(filename).read_text().splitlines()
+              print(f"--- {filename} ---")
+              for start, end in ranges:
+                  for n in range(start, min(end, len(lines)) + 1):
+                      print(f"{n}: {lines[n-1]}")
+          print("--- ActionTile declaration ---")
+          for filename in Path("app/src/main/kotlin").rglob("*.kt"):
+              lines = filename.read_text().splitlines()
+              for i, line in enumerate(lines):
+                  if "fun ActionTile" in line:
+                      print(filename)
+                      for n in range(i, min(i + 24, len(lines))):
+                          print(f"{n+1}: {lines[n]}")
           PY
 
       - name: Patch widget activity actions
