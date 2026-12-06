@@ -42,24 +42,15 @@ jobs:
             exit 1
           fi
 
-      - name: Fix HomeScreen button callbacks
+      - name: Inspect HomeScreen source
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p = Path("app/src/main/kotlin/com/itaglocator/app/ui/HomeScreen.kt")
-          s = p.read_text()
-          replacements = {
-              'if (ringing) "Остановить звук" else "Воспроизвести звук", connected, ringing, ringTap':
-              'if (ringing) "Остановить звук" else "Воспроизвести звук", connected, ringing, onClick = ringTap',
-              '"Найти", true, false, onFind)':
-              '"Найти", true, false, onClick = onFind)',
-          }
-          for old, new in replacements.items():
-              if old not in s:
-                  raise SystemExit(f"Expected button call not found: {old}")
-              s = s.replace(old, new, 1)
-          p.write_text(s)
-          print("Fixed both ActionTile callbacks.")
+          lines = p.read_text().splitlines()
+          for n, line in enumerate(lines, 1):
+              if 475 <= n <= 535:
+                  print(f"{n}: {line}")
           PY
 
       - name: Patch widget activity actions
