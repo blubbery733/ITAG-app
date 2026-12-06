@@ -24,7 +24,24 @@ jobs:
             exit 1
           fi
           echo "Extracting $ARCHIVE"
-          unzip -o "$ARCHIVE" -x ".github/workflows/build.yml"
+          unzip -o "$ARCHIVE" -x ".github/workflows/build.yml" "*/.github/workflows/build.yml"
+
+          # The uploaded ZIP may contain the project inside ITagLocator/ (or another wrapper folder).
+          if [ ! -f settings.gradle.kts ] && [ ! -f settings.gradle ]; then
+            PROJECT_DIR="$(find . -mindepth 2 -type f \( -name settings.gradle.kts -o -name settings.gradle \) -printf '%h\n' | head -n 1)"
+            if [ -z "$PROJECT_DIR" ]; then
+              echo "Could not find settings.gradle(.kts) in the extracted archive."
+              exit 1
+            fi
+            echo "Project found in $PROJECT_DIR; moving its contents to repository root."
+            rsync -a --exclude='.github' "$PROJECT_DIR"/ ./
+          fi
+
+          if [ ! -f app/src/main/kotlin/com/itaglocator/app/widget/TagWidget.kt ]; then
+            echo "TagWidget.kt is still missing. Extracted project structure:"
+            find . -maxdepth 7 -type f | sort | head -n 200
+            exit 1
+          fi
 
       - name: Patch widget activity actions
         run: |
