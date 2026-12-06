@@ -93,6 +93,16 @@ jobs:
           s = s.replace('ActionTile(Modifier.weight(1f), Icons.Default.NearMe, "Найти", true, false, onFind)', 'ActionTile(Modifier.weight(1f), Icons.Default.NearMe, "Найти", true, false, onClick = onFind)')
           home.write_text(s)
 
+          # Kotlin infers Boolean from toggleRing; Compose callbacks require Unit.
+          find_screen = Path("app/src/main/kotlin/com/itaglocator/app/ui/FindScreen.kt")
+          s = find_screen.read_text()
+          s = s.replace("onClick = soundTap", "onClick = { soundTap(); Unit }")
+          find_screen.write_text(s)
+
+          s = home.read_text()
+          s = s.replace("l?.ready == true, ringing, ringTap", "l?.ready == true, ringing, onClick = { ringTap(); Unit }")
+          home.write_text(s)
+
           repo = Path("app/src/main/kotlin/com/itaglocator/app/TagRepository.kt")
           lines = repo.read_text().splitlines()
           out = []
