@@ -43,6 +43,16 @@ jobs:
             exit 1
           fi
 
+      - name: Show failing HomeScreen call sites
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/kotlin/com/itaglocator/app/ui/HomeScreen.kt")
+          lines = p.read_text().splitlines()
+          for n in range(495, min(520, len(lines)) + 1):
+              print(f"{n}: {lines[n-1]}")
+          PY
+
       - name: Patch widget activity actions
         run: |
           python3 - <<'PY'
