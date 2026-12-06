@@ -93,6 +93,13 @@ jobs:
           s = s.replace('ActionTile(Modifier.weight(1f), Icons.Default.NearMe, "Найти", true, false, onFind)', 'ActionTile(Modifier.weight(1f), Icons.Default.NearMe, "Найти", true, false, onClick = onFind)')
           home.write_text(s)
 
+          # Wrap ring callbacks: toggleRing returns Boolean, but ActionTile expects Unit.
+          lines = home.read_text().splitlines()
+          for i, line in enumerate(lines):
+              if "ringTap" in line and "val ringTap" not in line:
+                  lines[i] = line.replace("ringTap", "{ ringTap(); Unit }")
+          home.write_text("\\n".join(lines) + "\\n")
+
           # Kotlin infers Boolean from toggleRing; Compose callbacks require Unit.
           find_screen = Path("app/src/main/kotlin/com/itaglocator/app/ui/FindScreen.kt")
           s = find_screen.read_text()
