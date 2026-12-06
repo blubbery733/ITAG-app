@@ -26,7 +26,6 @@ jobs:
           echo "Extracting $ARCHIVE"
           unzip -o "$ARCHIVE" -x ".github/workflows/build.yml" "*/.github/workflows/build.yml"
 
-          # The uploaded ZIP may contain the project inside ITagLocator/ (or another wrapper folder).
           if [ ! -f settings.gradle.kts ] && [ ! -f settings.gradle ]; then
             PROJECT_DIR="$(find . -mindepth 2 -type f \( -name settings.gradle.kts -o -name settings.gradle \) -printf '%h\n' | head -n 1)"
             if [ -z "$PROJECT_DIR" ]; then
@@ -43,14 +42,24 @@ jobs:
             exit 1
           fi
 
-      - name: Show failing HomeScreen call sites
+      - name: Fix HomeScreen button callbacks
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p = Path("app/src/main/kotlin/com/itaglocator/app/ui/HomeScreen.kt")
-          lines = p.read_text().splitlines()
-          for n in range(495, min(520, len(lines)) + 1):
-              print(f"{n}: {lines[n-1]}")
+          s = p.read_text()
+          replacements = {
+              'if (ringing) "Остановить звук" else "Воспроизвести звук", connected, ringing, ringTap':
+              'if (ringing) "Остановить звук" else "Воспроизвести звук", connected, ringing, onClick = ringTap',
+              '"Найти", true, false, onFind)':
+              '"Найти", true, false, onClick = onFind)',
+          }
+          for old, new in replacements.items():
+              if old not in s:
+                  raise SystemExit(f"Expected button call not found: {old}")
+              s = s.replace(old, new, 1)
+          p.write_text(s)
+          print("Fixed both ActionTile callbacks.")
           PY
 
       - name: Patch widget activity actions
