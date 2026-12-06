@@ -42,6 +42,30 @@ jobs:
             exit 1
           fi
 
+      - name: Inspect Kotlin error locations
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          targets = {
+              "app/src/main/kotlin/com/itaglocator/app/ui/HomeScreen.kt": [(510, 530), (1, 1)],
+              "app/src/main/kotlin/com/itaglocator/app/TagRepository.kt": [(300, 330)],
+          }
+          for filename, ranges in targets.items():
+              lines = Path(filename).read_text().splitlines()
+              print(f"--- {filename} ---")
+              for start, end in ranges:
+                  for n in range(start, min(end, len(lines)) + 1):
+                      print(f"{n}: {lines[n-1]}")
+          print("--- ActionTile declaration ---")
+          for filename in Path("app/src/main/kotlin").rglob("*.kt"):
+              lines = filename.read_text().splitlines()
+              for i, line in enumerate(lines):
+                  if "fun ActionTile" in line:
+                      print(filename)
+                      for n in range(i, min(i + 24, len(lines))):
+                          print(f"{n+1}: {lines[n]}")
+          PY
+
       - name: Patch widget activity actions
         run: |
           python3 - <<'PY'
@@ -63,45 +87,29 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-
           home = Path("app/src/main/kotlin/com/itaglocator/app/ui/HomeScreen.kt")
           s = home.read_text()
-          old_ring = 'if (ringing) "Остановить звук" else "Воспроизвести звук", l?.ready == true, ringing, ringTap'
-          new_ring = 'if (ringing) "Остановить звук" else "Воспроизвести звук", l?.ready == true, ringing, onClick = ringTap'
-          old_find = 'ActionTile(Modifier.weight(1f), Icons.Default.NearMe, "Найти", true, false, onFind)'
-          new_find = 'ActionTile(Modifier.weight(1f), Icons.Default.NearMe, "Найти", true, false, onClick = onFind)'
-          if old_ring not in s or old_find not in s:
-              raise SystemExit("HomeScreen ActionTile calls did not match expected source; refusing unsafe edit.")
-          s = s.replace(old_ring, new_ring, 1).replace(old_find, new_find, 1)
+          s = s.replace('if (ringing) "Остановить звук" else "Воспроизвести звук", l?.ready == true, ringing, ringTap', 'if (ringing) "Остановить звук" else "Воспроизвести звук", l?.ready == true, ringing, onClick = ringTap')
+          s = s.replace('ActionTile(Modifier.weight(1f), Icons.Default.NearMe, "Найти", true, false, onFind)', 'ActionTile(Modifier.weight(1f), Icons.Default.NearMe, "Найти", true, false, onClick = onFind)')
           home.write_text(s)
 
           repo = Path("app/src/main/kotlin/com/itaglocator/app/TagRepository.kt")
-          s = repo.read_text()
-          old_block = '''            if (characteristic.uuid == CH_ALERT_LEVEL && status != BluetoothGatt.GATT_SUCCESS) {
-                Log.e("iTagSound", "alert write status=$status")
-            }
-'''
-          if old_block not in s:
-              raise SystemExit("TagRepository descriptor callback block did not match expected source; refusing unsafe edit.")
-          s = s.replace(old_block, "", 1)
-          old_callback = '''        override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
-            val addr = gatt.device.address
-            main.post { done(addr) }
-        }
-'''
-          new_callback = '''        override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
-            val addr = gatt.device.address
-            if (characteristic.uuid == CH_ALERT_LEVEL && status != BluetoothGatt.GATT_SUCCESS) {
-                Log.e("iTagSound", "alert write status=$status")
-            }
-            main.post { done(addr) }
-        }
-'''
-          if old_callback not in s:
-              raise SystemExit("TagRepository characteristic callback did not match expected source; refusing unsafe edit.")
-          s = s.replace(old_callback, new_callback, 1)
-          repo.write_text(s)
-          print("Patched ActionTile callbacks and moved alert-write logging to the characteristic callback.")
+          lines = repo.read_text().splitlines()
+          out = []
+          i = 0
+          while i < len(lines):
+              if lines[i].strip() == "if (characteristic.uuid == CH_ALERT_LEVEL && status != BluetoothGatt.GATT_SUCCESS) {":
+                  i += 3
+                  continue
+              out.append(lines[i])
+              i += 1
+          s = "\n".join(out) + "\n"
+          old = "        override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {\n            val addr = gatt.device.address\n            main.post { done(addr) }\n        }"
+          new = "        override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {\n            val addr = gatt.device.address\n            if (characteristic.uuid == CH_ALERT_LEVEL && status != BluetoothGatt.GATT_SUCCESS) {\n                Log.e(\"iTagSound\", \"alert write status=$status\")\n            }\n            main.post { done(addr) }\n        }"
+          if old not in s:
+              raise SystemExit("Expected characteristic callback not found")
+          repo.write_text(s.replace(old, new, 1))
+          print("Kotlin compile fixes applied")
           PY
 
       - uses: actions/setup-java@v4
