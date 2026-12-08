@@ -126,6 +126,24 @@ jobs:
           if old not in s:
               raise SystemExit("Expected characteristic callback not found")
           repo.write_text(s.replace(old, new, 1))
+          # Fix OsmMap destinationPoint: this API expects Double, not Float.
+          osm_files = list(Path("app/src/main/kotlin").rglob("OsmMap.kt"))
+          if not osm_files:
+              raise SystemExit("OsmMap.kt was not found")
+          fixed = False
+          for osm in osm_files:
+              source = osm.read_text()
+              updated = source.replace("destinationPoint(radiusM, 90f)", "destinationPoint(radiusM, 90.0)")
+              if updated != source:
+                  osm.write_text(updated)
+                  fixed = True
+                  print(f"Fixed Float/Double mismatch in {osm}")
+              elif "destinationPoint(radiusM, 90.0)" in source:
+                  print(f"OsmMap already fixed: {osm}")
+                  fixed = True
+          if not fixed:
+              raise SystemExit("Expected destinationPoint(radiusM, 90f) call was not found")
+          
           print("Kotlin compile fixes applied")
           PY
 
